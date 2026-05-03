@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Farming – CLAAS & FarmBlick</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --earth:#0f0c06;--soil:#1e1508;--wheat:#c8a84b;--leaf:#4a7c3f;
+  --light:#f5f0e8;--muted:#9e8e72;--claas:#6aab1f;--claas-d:#071a07;
+  --amber:#d4831a;--amber-d:#1a0d00;
+}
+html{scroll-behavior:smooth}
+body{background:var(--earth);color:var(--light);font-family:'DM Sans',sans-serif;font-weight:300;overflow-x:hidden}
+
+/* ── LOADER ── */
+#loader{position:fixed;inset:0;background:var(--earth);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1.5rem;transition:opacity 0.6s ease}
+#loader.hidden{opacity:0;pointer-events:none}
+.loader-bar{width:200px;height:2px;background:rgba(255,255,255,0.08);border-radius:1px;overflow:hidden}
+.loader-fill{height:100%;width:0%;background:linear-gradient(to right,var(--leaf),var(--wheat));transition:width 0.1s linear}
+.loader-text{font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:0.3em;color:var(--muted);text-transform:uppercase}
+
+/* ── NAV ── */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:1.5rem 4rem;display:flex;justify-content:space-between;align-items:center;transition:background 0.4s ease,padding 0.4s ease}
+nav.scrolled{background:rgba(15,12,6,0.92);backdrop-filter:blur(12px);padding:1rem 4rem;border-bottom:1px solid rgba(200,168,75,0.1)}
+.nav-logo{font-family:'JetBrains Mono',monospace;font-size:0.75rem;letter-spacing:0.2em;color:var(--muted);text-transform:uppercase}
+.nav-links{display:flex;gap:2.5rem;list-style:none}
+.nav-links a{font-size:0.78rem;letter-spacing:0.12em;color:var(--muted);text-decoration:none;text-transform:uppercase;transition:color 0.3s;position:relative}
+.nav-links a::after{content:'';position:absolute;bottom:-4px;left:0;right:0;height:1px;background:var(--wheat);transform:scaleX(0);transition:transform 0.3s ease}
+.nav-links a:hover{color:var(--wheat)}
+.nav-links a:hover::after{transform:scaleX(1)}
+
+/* ── HERO ── */
+#hero{height:100vh;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#hero-canvas{position:absolute;inset:0;z-index:1}
+.hero-img{position:absolute;inset:0;z-index:0;background:url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1800&q=80') center/cover no-repeat;transform:scale(1.1)}
+.hero-overlay{position:absolute;inset:0;z-index:2;background:linear-gradient(to bottom,rgba(15,12,6,0.4) 0%,rgba(15,12,6,0.65) 60%,rgba(15,12,6,1) 100%)}
+.hero-content{position:relative;z-index:3;text-align:center;padding:2rem}
+.hero-tag{font-family:'JetBrains Mono',monospace;font-size:0.7rem;letter-spacing:0.35em;color:var(--leaf);text-transform:uppercase;margin-bottom:1.5rem;opacity:0;transform:translateY(20px)}
+.hero-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(5rem,15vw,14rem);line-height:0.88;color:var(--light);opacity:0;transform:translateY(30px)}
+.hero-title .accent{color:var(--wheat);display:block}
+.hero-typing{font-family:'JetBrains Mono',monospace;font-size:clamp(0.8rem,1.5vw,1rem);color:var(--muted);margin-top:1.5rem;min-height:1.5em;opacity:0}
+.hero-cta{margin-top:2.5rem;display:flex;gap:1rem;justify-content:center;opacity:0}
+.btn{font-family:'JetBrains Mono',monospace;font-size:0.7rem;letter-spacing:0.2em;text-transform:uppercase;padding:0.85rem 2rem;border:1px solid;text-decoration:none;transition:all 0.3s ease;cursor:pointer;background:transparent}
+.btn-primary{border-color:var(--wheat);color:var(--wheat)}
+.btn-primary:hover{background:var(--wheat);color:var(--earth)}
+.btn-secondary{border-color:rgba(255,255,255,0.2);color:var(--muted)}
+.btn-secondary:hover{border-color:var(--muted);color:var(--light)}
+.scroll-indicator{position:absolute;bottom:2rem;left:50%;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:0.5rem;opacity:0}
+.scroll-indicator span{font-family:'JetBrains Mono',monospace;font-size:0.6rem;letter-spacing:0.25em;color:var(--muted);text-transform:uppercase}
+.scroll-line{width:1px;height:50px;background:linear-gradient(to bottom,var(--wheat),transparent);animation:scrollPulse 2s ease-in-out infinite}
+@keyframes scrollPulse{0%,100%{opacity:0.3;transform:scaleY(1)}50%{opacity:1;transform:scaleY(1.1)}}
+
+/* ── PARTICLES ── */
+#particles-canvas{position:absolute;inset:0;z-index:2;pointer-events:none}
+
+/* ── INTRO STATS ── */
+.stats-bar{background:var(--soil);border-top:1px solid rgba(200,168,75,0.1);border-bottom:1px solid rgba(200,168,75,0.1);padding:2.5rem 4rem;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background-color:rgba(255,255,255,0.04)}
+.stat-cell{background:var(--soil);padding:1.5rem 2rem;text-align:center}
+.stat-num{font-family:'Bebas Neue',sans-serif;font-size:3rem;color:var(--wheat);line-height:1}
+.stat-label{font-family:'JetBrains Mono',monospace;font-size:0.62rem;letter-spacing:0.2em;color:var(--muted);text-transform:uppercase;margin-top:0.3rem}
+
+/* ── SECTION COMMONS ── */
+.section-head{text-align:center;padding:5rem 4rem 3rem}
+.section-label{font-family:'JetBrains Mono',monospace;font-size:0.68rem;letter-spacing:0.3em;color:var(--muted);text-transform:uppercase;margin-bottom:0.8rem}
+.section-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(3rem,7vw,6rem);line-height:1;color:var(--light)}
+.section-sub{font-size:0.92rem;color:var(--muted);margin-top:1rem;max-width:560px;margin-left:auto;margin-right:auto;line-height:1.7}
+
+/* ── PHOTO STRIP ── */
+.photo-strip{display:grid;grid-template-columns:repeat(4,1fr);height:280px;overflow:hidden}
+.photo-strip-item{position:relative;overflow:hidden;cursor:pointer}
+.photo-strip-item img{width:100%;height:100%;object-fit:cover;transform:scale(1.05);transition:transform 0.6s ease}
+.photo-strip-item:hover img{transform:scale(1.15)}
+.photo-strip-item .label{position:absolute;bottom:0;left:0;right:0;padding:1rem;background:linear-gradient(transparent,rgba(0,0,0,0.7));font-family:'JetBrains Mono',monospace;font-size:0.6rem;letter-spacing:0.2em;color:rgba(255,255,255,0.7);text-transform:uppercase;transform:translateY(100%);transition:transform 0.3s ease}
+.photo-strip-item:hover .label{transform:translateY(0)}
+
+/* ── COMPANIES ── */
+.companies-wrap{display:grid;grid-template-columns:1fr 1fr;position:relative}
+.company-divider{position:absolute;left:50%;top:0;bottom:0;width:1px;background:linear-gradient(to bottom,transparent,rgba(200,168,75,0.25),transparent);z-index:5;pointer-events:none}
+
+.company-panel{padding:4rem;position:relative;overflow:hidden}
+.company-panel.claas{background:linear-gradient(160deg,var(--claas-d) 0%,#0b240b 100%)}
+.company-panel.farmblick{background:linear-gradient(160deg,var(--amber-d) 0%,#221100 100%)}
+
+/* photo inside panel */
+.panel-photo{width:100%;height:220px;object-fit:cover;border-radius:3px;margin-bottom:2rem;transform:scale(1);transition:transform 0.5s ease;filter:brightness(0.85)}
+.panel-photo:hover{transform:scale(1.02);filter:brightness(1)}
+
+.company-badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:0.62rem;letter-spacing:0.22em;text-transform:uppercase;padding:0.3rem 0.8rem;border-radius:2px;margin-bottom:1.5rem}
+.claas .company-badge{background:rgba(106,171,31,0.12);color:var(--claas);border:1px solid rgba(106,171,31,0.25)}
+.farmblick .company-badge{background:rgba(212,131,26,0.12);color:var(--amber);border:1px solid rgba(212,131,26,0.25)}
+
+.company-name{font-family:'Bebas Neue',sans-serif;font-size:clamp(3.5rem,5.5vw,5rem);line-height:0.9;margin-bottom:0.4rem}
+.claas .company-name{color:var(--claas)}
+.farmblick .company-name{color:var(--amber)}
+.company-since{font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--muted);letter-spacing:0.12em;margin-bottom:1.8rem}
+.company-core{font-size:0.9rem;color:rgba(245,240,232,0.72);line-height:1.75;margin-bottom:2rem;padding-bottom:2rem;border-bottom:1px solid rgba(255,255,255,0.06)}
+
+.services-title{font-family:'JetBrains Mono',monospace;font-size:0.62rem;letter-spacing:0.25em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem}
+.service-item{display:flex;align-items:flex-start;gap:0.9rem;margin-bottom:1rem;cursor:pointer;padding:0.7rem;border-radius:3px;border:1px solid transparent;transition:all 0.3s ease}
+.claas .service-item:hover{background:rgba(106,171,31,0.07);border-color:rgba(106,171,31,0.18)}
+.farmblick .service-item:hover{background:rgba(212,131,26,0.07);border-color:rgba(212,131,26,0.18)}
+.service-dot{width:6px;height:6px;border-radius:50%;margin-top:0.42rem;flex-shrink:0;transition:transform 0.3s}
+.claas .service-dot{background:var(--claas)}
+.farmblick .service-dot{background:var(--amber)}
+.service-item.open .service-dot{transform:scale(1.6)}
+.service-name{font-size:0.88rem;font-weight:500;color:var(--light);margin-bottom:0.2rem}
+.service-desc{font-size:0.79rem;color:var(--muted);line-height:1.55;max-height:0;overflow:hidden;transition:max-height 0.4s ease,opacity 0.3s ease;opacity:0}
+.service-item.open .service-desc{max-height:130px;opacity:1}
+
+.tech-tags{display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(255,255,255,0.06)}
+.tech-tag{font-family:'JetBrains Mono',monospace;font-size:0.62rem;letter-spacing:0.1em;padding:0.28rem 0.65rem;border-radius:2px;text-transform:uppercase}
+.claas .tech-tag{background:rgba(106,171,31,0.08);color:rgba(106,171,31,0.7);border:1px solid rgba(106,171,31,0.15)}
+.farmblick .tech-tag{background:rgba(212,131,26,0.08);color:rgba(212,131,26,0.7);border:1px solid rgba(212,131,26,0.15)}
+
+/* ── THREE.JS CANVAS SECTIONS ── */
+.threejs-section{position:relative;height:420px;overflow:hidden;background:var(--earth)}
+.threejs-section canvas{display:block;width:100%!important;height:100%!important}
+.threejs-overlay{position:absolute;inset:0;display:flex;align-items:center;pointer-events:none;z-index:2}
+.threejs-text{padding:3rem 5rem;max-width:480px}
+.threejs-text .section-label{text-align:left}
+.threejs-text h3{font-family:'Bebas Neue',sans-serif;font-size:clamp(2.5rem,5vw,4rem);line-height:1;color:var(--light);margin-bottom:1rem}
+.threejs-text p{font-size:0.88rem;color:var(--muted);line-height:1.7}
+.threejs-text.right{margin-left:auto;text-align:right}
+.threejs-text.right .section-label{text-align:right}
+
+/* ── COMPARE TABLE ── */
+.table-section{padding:6rem 4rem;background:var(--soil);position:relative}
+.table-section::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(to right,transparent,rgba(200,168,75,0.25),transparent)}
+.compare-grid{max-width:1000px;margin:3rem auto 0;border:1px solid rgba(255,255,255,0.06);border-radius:4px;overflow:hidden}
+.compare-row{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid rgba(255,255,255,0.04);transition:background 0.2s}
+.compare-row:last-child{border-bottom:none}
+.compare-row:not(.header):hover{background:rgba(255,255,255,0.02)}
+.compare-row.header{background:rgba(255,255,255,0.04)}
+.compare-cell{padding:1.1rem 1.5rem;font-size:0.83rem;line-height:1.5;color:rgba(245,240,232,0.65);border-right:1px solid rgba(255,255,255,0.04)}
+.compare-cell:last-child{border-right:none}
+.compare-row.header .compare-cell{font-family:'JetBrains Mono',monospace;font-size:0.62rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted)}
+.compare-cell.claas-cell{color:rgba(106,171,31,0.85)}
+.compare-cell.farm-cell{color:rgba(212,131,26,0.85)}
+.compare-cell.label-cell{color:var(--light);font-weight:500;font-size:0.8rem}
+
+/* ── SLIDER COMPARE ── */
+.slider-section{padding:5rem 4rem;position:relative}
+.slider-head{text-align:center;margin-bottom:3rem}
+.img-compare{position:relative;height:450px;border-radius:4px;overflow:hidden;cursor:ew-resize;user-select:none;max-width:900px;margin:0 auto}
+.img-compare img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+.img-compare .img-right{clip-path:inset(0 50% 0 0)}
+.img-compare .divider-line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--wheat);z-index:10;transform:translateX(-50%)}
+.img-compare .divider-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;background:var(--wheat);z-index:11;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px rgba(200,168,75,0.25)}
+.divider-handle svg{width:20px;height:20px;fill:var(--earth)}
+.compare-labels{display:flex;justify-content:space-between;max-width:900px;margin:1rem auto 0;padding:0 0.5rem}
+.compare-labels span{font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:0.2em;color:var(--muted);text-transform:uppercase}
+
+/* ── HIGHLIGHT BOXES ── */
+.highlights{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:rgba(255,255,255,0.05)}
+.highlight-card{background:var(--earth);padding:3.5rem 2.5rem;text-align:center;transition:background 0.3s}
+.highlight-card:hover{background:var(--soil)}
+.highlight-num{font-family:'Bebas Neue',sans-serif;font-size:4.5rem;color:var(--wheat);line-height:1;margin-bottom:0.5rem}
+.highlight-label{font-size:0.82rem;color:var(--muted);line-height:1.6}
+
+/* ── FOOTER ── */
+footer{padding:3rem 4rem;border-top:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;align-items:center}
+footer p{font-family:'JetBrains Mono',monospace;font-size:0.62rem;letter-spacing:0.15em;color:var(--muted);text-transform:uppercase}
+
+/* ── REVEAL (CSS scroll-driven) ── */
+.reveal{animation:revealUp linear both;animation-timeline:view();animation-range:entry 0% entry 28%}
+@keyframes revealUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── RESPONSIVE ── */
+@media(max-width:900px){
+  nav{padding:1.2rem 2rem}
+  nav.scrolled{padding:0.9rem 2rem}
+  .nav-links{display:none}
+  .stats-bar{grid-template-columns:repeat(2,1fr)}
+  .companies-wrap{grid-template-columns:1fr}
+  .company-divider{display:none}
+  .company-panel{padding:2.5rem 1.5rem}
+  .photo-strip{grid-template-columns:repeat(2,1fr)}
+  .table-section{padding:4rem 1.5rem}
+  .compare-cell{padding:0.9rem 0.75rem;font-size:0.75rem}
+  .highlights{grid-template-columns:1fr}
+  .slider-section{padding:4rem 1.5rem}
+  .threejs-text{padding:2rem}
+  footer{flex-direction:column;gap:1rem;text-align:center}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-text">Wird geladen</div>
+  <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
+</div>
+
+<!-- NAV -->
+<nav id="nav">
+  <div class="nav-logo">Smart Farming // 2025</div>
+  <ul class="nav-links">
+    <li><a href="#unternehmen">Unternehmen</a></li>
+    <li><a href="#technologie">Technologie</a></li>
+    <li><a href="#vergleich">Vergleich</a></li>
+    <li><a href="#zahlen">Zahlen</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-img" id="hero-img"></div>
+  <div class="hero-overlay"></div>
+  <canvas id="particles-canvas"></canvas>
+  <div class="hero-content">
+    <div class="hero-tag" id="hero-tag">Digitale Landwirtschaft · Precision Farming</div>
+    <h1 class="hero-title" id="hero-title">SMART<span class="accent">FARMING</span></h1>
+    <div class="hero-typing" id="hero-typing"></div>
+    <div class="hero-cta" id="hero-cta">
+      <a href="#unternehmen" class="btn btn-primary">Unternehmen entdecken</a>
+      <a href="#vergleich" class="btn btn-secondary">Direktvergleich</a>
+    </div>
+  </div>
+  <div class="scroll-indicator" id="scroll-ind">
+    <span>Scrollen</span>
+    <div class="scroll-line"></div>
+  </div>
+</section>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stat-cell reveal">
+    <div class="stat-num" data-target="30" data-suffix="+">0</div>
+    <div class="stat-label">Länder · CLAAS connect</div>
+  </div>
+  <div class="stat-cell reveal">
+    <div class="stat-num" data-target="2017" data-suffix="">0</div>
+    <div class="stat-label">Gründung FarmBlick</div>
+  </div>
+  <div class="stat-cell reveal">
+    <div class="stat-num" data-target="5" data-suffix="+">0</div>
+    <div class="stat-label">Datenschichten · FarmBlick App</div>
+  </div>
+  <div class="stat-cell reveal">
+    <div class="stat-num" data-target="100" data-suffix="%">0</div>
+    <div class="stat-label">Herstellerneutral · FarmBlick</div>
+  </div>
+</div>
+
+<!-- PHOTO STRIP -->
+<div class="photo-strip">
+  <div class="photo-strip-item">
+    <img src="https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=600&q=80" alt="Drohne über Feld" loading="lazy">
+    <div class="label">Drohnenaufnahme</div>
+  </div>
+  <div class="photo-strip-item">
+    <img src="https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=600&q=80" alt="Mähdrescher" loading="lazy">
+    <div class="label">Erntemaschine</div>
+  </div>
+  <div class="photo-strip-item">
+    <img src="https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=600&q=80" alt="Weizenfeld" loading="lazy">
+    <div class="label">Precision Farming</div>
+  </div>
+  <div class="photo-strip-item">
+    <img src="https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=600&q=80" alt="Bodenprobe" loading="lazy">
+    <div class="label">Bodenanalyse</div>
+  </div>
+</div>
+
+<!-- SECTION HEAD -->
+<div class="section-head reveal" id="unternehmen">
+  <div class="section-label">Die Unternehmen</div>
+  <div class="section-title">Zwei Ansätze</div>
+  <div class="section-sub">CLAAS als etablierter Maschinenhersteller und FarmBlick als unabhängiger Digitaldienstleister – beide mit dem Ziel smarter, effizienter Landwirtschaft.</div>
+</div>
+
+<!-- COMPANY PANELS -->
+<div class="companies-wrap">
+  <div class="company-divider"></div>
+
+  <!-- CLAAS -->
+  <div class="company-panel claas reveal">
+    <img class="panel-photo" src="https://images.unsplash.com/photo-1592982537447-7440770cbfc9?w=800&q=80" alt="CLAAS Mähdrescher auf dem Feld" loading="lazy">
+    <div class="company-badge">Maschinenhersteller seit 1913</div>
+    <h2 class="company-name">CLAAS</h2>
+    <div class="company-since">claas.com · Harsewinkel, Deutschland</div>
+    <p class="company-core">Einer der weltweit führenden Landmaschinenhersteller. Mit <strong>CLAAS connect</strong> – live seit Oktober 2024 in über 30 Ländern – bündelt CLAAS Maschinenmanagement, Betriebsführung und Precision Farming in einer einzigen Plattform.</p>
+    <div class="services-title">Module & Technologien</div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">Farm connect</div>
+        <div class="service-desc">Betriebsführung und Auftragsplanung – digitale Verwaltung aller Betriebsabläufe in einer Oberfläche.</div>
+      </div>
+    </div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">Fleet connect</div>
+        <div class="service-desc">Automatische Dokumentation aller Maschinenaktivitäten anhand von Schlaggrenzen. Verwaltung gemischter Flotten ohne manuelles Eingreifen.</div>
+      </div>
+    </div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">Field connect</div>
+        <div class="service-desc">Precision Farming inkl. Applikationskarten und digitalem Geocenter für teilflächenspezifische Bewirtschaftung.</div>
+      </div>
+    </div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">GPS PILOT CEMIS 1200</div>
+        <div class="service-desc">Automatisches Lenksystem – verhindert Überlappungen und Fehlstellen über definierte Fahrspuren und Applikationskarten.</div>
+      </div>
+    </div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">CEMOS</div>
+        <div class="service-desc">Fahrerassistenzsystem für Mähdrescher, Feldhäcksler und Traktoren – optimiert Maschineneinstellungen in Echtzeit.</div>
+      </div>
+    </div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">365FarmNet</div>
+        <div class="service-desc">Herstellerunabhängige Software für Pflanzenbau, Betriebsführung, Flottenmanagement und Herdenmanagement.</div>
+      </div>
+    </div>
+    <div class="tech-tags">
+      <span class="tech-tag">Telematik</span><span class="tech-tag">GPS-Lenkung</span>
+      <span class="tech-tag">Applikationskarten</span><span class="tech-tag">Flottenmanagement</span>
+      <span class="tech-tag">KI-Assistent</span><span class="tech-tag">30+ Länder</span>
+    </div>
+  </div>
+
+  <!-- FARMBLICK -->
+  <div class="company-panel farmblick reveal">
+    <img class="panel-photo" src="https://images.unsplash.com/photo-1586771107445-d3ca888129ff?w=800&q=80" alt="Drohne über Agrarfeld" loading="lazy">
+    <div class="company-badge">Digitaler Dienstleister seit 2017</div>
+    <h2 class="company-name">FARM<br>BLICK</h2>
+    <div class="company-since">farmblick.de · Deutschland</div>
+    <p class="company-core">Unabhängiger Anbieter digitaler Smart-Farming-Lösungen – herstellerneutral, mit Fokus auf gesunden Boden. Über die <strong>FarmBlick-Community-App</strong> mit Expertennetzwerk und bundesweiten Systempartnern werden alle Precision-Farming-Dienste gebündelt.</p>
+    <div class="services-title">Kernleistungen & Tools</div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">Betriebsberatung</div>
+        <div class="service-desc">Individuelle Beratung landwirtschaftlicher Betriebe – Schritt für Schritt zur digitalen Präzisionsbewirtschaftung mit geschultem Personal.</div>
+      </div>
+    </div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">Bodeninventarisierung & -scanning</div>
+        <div class="service-desc">Kombination von Bodenscanner, Bodenproben und FarmBlick-Community für teilflächenspezifische Düngung und Bodenbearbeitung.</div>
+      </div>
+    </div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">FarmBlick-Community-App</div>
+        <div class="service-desc">Offene Plattform. Importiert Satellitendaten, Sensordaten, Drohnenkarten, Ertragsdaten, Applikationskarten. Neu: John-Deere-Operationscenter Import/Export.</div>
+      </div>
+    </div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">Drohnendienstleistungen</div>
+        <div class="service-desc">GPS-Geotechnik, Vermessungs- und Analysetechnik. Spezialangebote: Rehkitzrettung, Inspektionen für Industrie, Gebäude und PV-Anlagen.</div>
+      </div>
+    </div>
+    <div class="service-item" onclick="toggleService(this)">
+      <div class="service-dot"></div>
+      <div class="service-content">
+        <div class="service-name">Systempartner-Netzwerk</div>
+        <div class="service-desc">Bundesweites Netzwerk an Dienstleistern für Datenverwaltung, Kommunikation und Maschinentechnik-Datenübergabe.</div>
+      </div>
+    </div>
+    <div class="tech-tags">
+      <span class="tech-tag">Drohnen</span><span class="tech-tag">Bodenscanner</span>
+      <span class="tech-tag">Satellitendaten</span><span class="tech-tag">Herstellerneutral</span>
+      <span class="tech-tag">John Deere API</span><span class="tech-tag">Community</span>
+    </div>
+  </div>
+</div>
+
+<!-- THREE.JS: DRONE SCENE -->
+<div class="threejs-section" id="technologie">
+  <canvas id="drone-canvas"></canvas>
+  <div class="threejs-overlay">
+    <div class="threejs-text reveal">
+      <div class="section-label">FarmBlick · Drohnen</div>
+      <h3>Augen<br>von oben</h3>
+      <p>GPS-gestützte Drohnen erfassen Felder in hoher Auflösung – Vegetationsindizes, Schadensmuster, Rehkitze vor der Ernte.</p>
+    </div>
+  </div>
+</div>
+
+<!-- THREE.JS: FIELD / TRACTOR SCENE -->
+<div class="threejs-section">
+  <canvas id="field-canvas"></canvas>
+  <div class="threejs-overlay" style="justify-content:flex-end">
+    <div class="threejs-text right reveal">
+      <div class="section-label">CLAAS · Fleet connect</div>
+      <h3>Flotten<br>im Blick</h3>
+      <p>Telematik verbindet jede Maschine in Echtzeit mit dem Büro – automatische Dokumentation, Buchungsvorschläge, gemischte Flotten.</p>
+    </div>
+  </div>
+</div>
+
+<!-- THREE.JS: SOIL / GLOBE SCENE -->
+<div class="threejs-section">
+  <canvas id="globe-canvas"></canvas>
+  <div class="threejs-overlay">
+    <div class="threejs-text reveal">
+      <div class="section-label">Reichweite</div>
+      <h3>Global &<br>Lokal</h3>
+      <p>CLAAS connect aktiv in über 30 Ländern weltweit. FarmBlick mit tiefem bundesweitem Partnernetzwerk in Deutschland.</p>
+    </div>
+  </div>
+</div>
+
+<!-- IMAGE SLIDER COMPARE -->
+<section class="slider-section" id="vergleich">
+  <div class="slider-head reveal">
+    <div class="section-label">Visueller Vergleich</div>
+    <div class="section-title">Tradition vs. Digital</div>
+    <div class="section-sub">Ziehe den Regler, um zwischen klassischer Landwirtschaft und moderner Smart-Farming-Technologie zu wechseln.</div>
+  </div>
+  <div class="img-compare" id="img-compare">
+    <img src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1200&q=80" alt="Traditionelles Feld" class="img-left">
+    <img src="https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=1200&q=80" alt="Smart Farming Drohne" class="img-right" id="compare-right">
+    <div class="divider-line" id="divider-line"></div>
+    <div class="divider-handle" id="divider-handle">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M8 5l-5 7 5 7M16 5l5 7-5 7"/></svg>
+    </div>
+  </div>
+  <div class="compare-labels">
+    <span>← Traditionell</span>
+    <span>Smart Farming →</span>
+  </div>
+</section>
+
+<!-- TABLE -->
+<section class="table-section">
+  <div class="section-head reveal" style="padding-top:0">
+    <div class="section-label">Direktvergleich</div>
+    <div class="section-title">CLAAS vs. FarmBlick</div>
+  </div>
+  <div class="compare-grid reveal">
+    <div class="compare-row header">
+      <div class="compare-cell label-cell">Kriterium</div>
+      <div class="compare-cell claas-cell">CLAAS</div>
+      <div class="compare-cell farm-cell">FarmBlick</div>
+    </div>
+    <div class="compare-row"><div class="compare-cell label-cell">Unternehmenstyp</div><div class="compare-cell claas-cell">Maschinenhersteller</div><div class="compare-cell farm-cell">Digitaler Dienstleister</div></div>
+    <div class="compare-row"><div class="compare-cell label-cell">Herstellerbindung</div><div class="compare-cell claas-cell">Eigenes Ökosystem + 365FarmNet</div><div class="compare-cell farm-cell">Vollständig herstellerneutral</div></div>
+    <div class="compare-row"><div class="compare-cell label-cell">Plattform</div><div class="compare-cell claas-cell">CLAAS connect (seit Okt. 2024)</div><div class="compare-cell farm-cell">FarmBlick-Community-App</div></div>
+    <div class="compare-row"><div class="compare-cell label-cell">Datenbasis</div><div class="compare-cell claas-cell">Maschinen-Telematik, GPS</div><div class="compare-cell farm-cell">Satellit, Sensor, Drohne, Boden</div></div>
+    <div class="compare-row"><div class="compare-cell label-cell">Drohnenservice</div><div class="compare-cell claas-cell">Nicht im Kernportfolio</div><div class="compare-cell farm-cell">Kernleistung (inkl. Rehkitzrettung)</div></div>
+    <div class="compare-row"><div class="compare-cell label-cell">Bodenanalyse</div><div class="compare-cell claas-cell">Über Partnerlösungen</div><div class="compare-cell farm-cell">Eigener Scan-Service + Proben</div></div>
+    <div class="compare-row"><div class="compare-cell label-cell">Support-Modell</div><div class="compare-cell claas-cell">Regionale Partner, DIGITAL CARE</div><div class="compare-cell farm-cell">Expertennetzwerk per App</div></div>
+    <div class="compare-row"><div class="compare-cell label-cell">Zielgruppe</div><div class="compare-cell claas-cell">CLAAS-Maschinenbetreiber</div><div class="compare-cell farm-cell">Alle Betriebe, maschinenunabhängig</div></div>
+    <div class="compare-row"><div class="compare-cell label-cell">Reichweite</div><div class="compare-cell claas-cell">Weltweit (30+ Länder)</div><div class="compare-cell farm-cell">Deutschland (bundesweit)</div></div>
+  </div>
+</section>
+
+<!-- HIGHLIGHTS -->
+<section class="highlights" id="zahlen">
+  <div class="highlight-card reveal">
+    <div class="highlight-num" data-target="30" data-suffix="+">0</div>
+    <div class="highlight-label">Länder, in denen CLAAS connect<br>seit Oktober 2024 aktiv ist</div>
+  </div>
+  <div class="highlight-card reveal">
+    <div class="highlight-num" data-target="2017" data-suffix="">0</div>
+    <div class="highlight-label">Gründungsjahr FarmBlick –<br>unabhängige digitale Lösungen</div>
+  </div>
+  <div class="highlight-card reveal">
+    <div class="highlight-num" data-target="5" data-suffix="+">0</div>
+    <div class="highlight-label">Datenschichten in der<br>FarmBlick-Community-App</div>
+  </div>
+</section>
+
+<footer>
+  <p>Geografie-Präsentation · Smart Farming · 2025</p>
+  <p>Quellen: claas.com · farmblick.de · Unsplash</p>
+</footer>
+
+<script>
+/* ══════════════════════════════════════════
+   LOADER
+══════════════════════════════════════════ */
+let loadProgress = 0;
+const loaderFill = document.getElementById('loader-fill');
+const loaderEl = document.getElementById('loader');
+const loadInterval = setInterval(() => {
+  loadProgress += Math.random() * 18 + 5;
+  if (loadProgress >= 100) {
+    loadProgress = 100;
+    clearInterval(loadInterval);
+    setTimeout(() => {
+      loaderEl.classList.add('hidden');
+      startHeroAnimations();
+    }, 300);
+  }
+  loaderFill.style.width = loadProgress + '%';
+}, 120);
+
+/* ══════════════════════════════════════════
+   HERO ANIMATIONS
+══════════════════════════════════════════ */
+function startHeroAnimations() {
+  const tag = document.getElementById('hero-tag');
+  const title = document.getElementById('hero-title');
+  const cta = document.getElementById('hero-cta');
+  const scrollInd = document.getElementById('scroll-ind');
+  const typing = document.getElementById('hero-typing');
+
+  // Staggered fade-in
+  setTimeout(() => { tag.style.transition='opacity 0.8s ease,transform 0.8s ease'; tag.style.opacity=1; tag.style.transform='translateY(0)'; }, 100);
+  setTimeout(() => { title.style.transition='opacity 0.9s ease,transform 0.9s ease'; title.style.opacity=1; title.style.transform='translateY(0)'; }, 350);
+  setTimeout(() => { typing.style.transition='opacity 0.6s'; typing.style.opacity=1; startTyping(); }, 900);
+  setTimeout(() => { cta.style.transition='opacity 0.7s'; cta.style.opacity=1; }, 1200);
+  setTimeout(() => { scrollInd.style.transition='opacity 0.7s'; scrollInd.style.opacity=1; }, 1500);
+}
+
+// Typing effect
+const phrases = [
+  'Daten statt Bauchgefühl.',
+  'Präzision auf jedem Quadratmeter.',
+  'Sensoren · Satelliten · Drohnen.',
+  'Die Zukunft der Landwirtschaft.'
+];
+let phraseIdx = 0, charIdx = 0, deleting = false;
+function startTyping() {
+  const el = document.getElementById('hero-typing');
+  function tick() {
+    const phrase = phrases[phraseIdx];
+    if (!deleting) {
+      el.textContent = phrase.slice(0, ++charIdx);
+      if (charIdx === phrase.length) { deleting = true; setTimeout(tick, 1800); return; }
+    } else {
+      el.textContent = phrase.slice(0, --charIdx);
+      if (charIdx === 0) { deleting = false; phraseIdx = (phraseIdx + 1) % phrases.length; }
+    }
+    setTimeout(tick, deleting ? 45 : 85);
+  }
+  tick();
+}
+
+/* ══════════════════════════════════════════
+   NAV SCROLL EFFECT
+══════════════════════════════════════════ */
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => {
+  nav.classList.toggle('scrolled', window.scrollY > 60);
+}, { passive: true });
+
+/* ══════════════════════════════════════════
+   HERO PARALLAX
+══════════════════════════════════════════ */
+const heroImg = document.getElementById('hero-img');
+window.addEventListener('scroll', () => {
+  const y = window.scrollY;
+  if (y < window.innerHeight) {
+    heroImg.style.transform = `scale(1.1) translateY(${y * 0.25}px)`;
+  }
+}, { passive: true });
+
+/* ══════════════════════════════════════════
+   PARTICLE SYSTEM
+══════════════════════════════════════════ */
+const pCanvas = document.getElementById('particles-canvas');
+const pCtx = pCanvas.getContext('2d');
+let particles = [];
+
+function resizeParticles() {
+  pCanvas.width = pCanvas.offsetWidth;
+  pCanvas.height = pCanvas.offsetHeight;
+}
+resizeParticles();
+window.addEventListener('resize', resizeParticles);
+
+class Particle {
+  constructor() { this.reset(); }
+  reset() {
+    this.x = Math.random() * pCanvas.width;
+    this.y = Math.random() * pCanvas.height;
+    this.size = Math.random() * 1.8 + 0.3;
+    this.speedX = (Math.random() - 0.5) * 0.4;
+    this.speedY = -Math.random() * 0.6 - 0.2;
+    this.opacity = Math.random() * 0.5 + 0.1;
+    this.color = Math.random() > 0.6 ? '#c8a84b' : '#4a7c3f';
+  }
+  update() {
+    this.x += this.speedX;
+    this.y += this.speedY;
+    if (this.y < -5 || this.x < -5 || this.x > pCanvas.width + 5) this.reset();
+  }
+  draw() {
+    pCtx.save();
+    pCtx.globalAlpha = this.opacity;
+    pCtx.fillStyle = this.color;
+    pCtx.beginPath();
+    pCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    pCtx.fill();
+    pCtx.restore();
+  }
+}
+
+for (let i = 0; i < 90; i++) particles.push(new Particle());
+
+function animateParticles() {
+  pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+  // Draw connecting lines
+  particles.forEach((p, i) => {
+    particles.slice(i + 1).forEach(p2 => {
+      const dx = p.x - p2.x, dy = p.y - p2.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 80) {
+        pCtx.save();
+        pCtx.globalAlpha = (1 - dist / 80) * 0.12;
+        pCtx.strokeStyle = '#c8a84b';
+        pCtx.lineWidth = 0.5;
+        pCtx.beginPath();
+        pCtx.moveTo(p.x, p.y);
+        pCtx.lineTo(p2.x, p2.y);
+        pCtx.stroke();
+        pCtx.restore();
+      }
+    });
+    p.update(); p.draw();
+  });
+  requestAnimationFrame(animateParticles);
+}
+animateParticles();
+
+/* ══════════════════════════════════════════
+   COUNTER ANIMATION
+══════════════════════════════════════════ */
+function animateCounter(el) {
+  const target = parseInt(el.dataset.target);
+  const suffix = el.dataset.suffix || '';
+  const duration = 1800;
+  const start = performance.now();
+  const startVal = target > 100 ? target - 200 : 0;
+  function step(now) {
+    const progress = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    const val = Math.round(startVal + (target - startVal) * ease);
+    el.textContent = val + suffix;
+    if (progress < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+const counterObserver = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting && !entry.target.dataset.counted) {
+      entry.target.dataset.counted = '1';
+      animateCounter(entry.target);
+    }
+  });
+}, { threshold: 0.5 });
+
+document.querySelectorAll('[data-target]').forEach(el => counterObserver.observe(el));
+
+/* ══════════════════════════════════════════
+   SERVICE TOGGLE
+══════════════════════════════════════════ */
+function toggleService(el) {
+  const isOpen = el.classList.contains('open');
+  el.closest('.company-panel').querySelectorAll('.service-item').forEach(s => s.classList.remove('open'));
+  if (!isOpen) el.classList.add('open');
+}
+
+/* ══════════════════════════════════════════
+   IMAGE COMPARE SLIDER
+══════════════════════════════════════════ */
+(function() {
+  const wrap = document.getElementById('img-compare');
+  const right = document.getElementById('compare-right');
+  const line = document.getElementById('divider-line');
+  const handle = document.getElementById('divider-handle');
+  if (!wrap) return;
+  let dragging = false;
+  let pct = 50;
+
+  function setPos(x) {
+    const rect = wrap.getBoundingClientRect();
+    pct = Math.max(2, Math.min(98, ((x - rect.left) / rect.width) * 100));
+    right.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+    line.style.left = pct + '%';
+    handle.style.left = pct + '%';
+  }
+
+  wrap.addEventListener('mousedown', e => { dragging = true; setPos(e.clientX); });
+  wrap.addEventListener('touchstart', e => { dragging = true; setPos(e.touches[0].clientX); }, { passive: true });
+  window.addEventListener('mousemove', e => { if (dragging) setPos(e.clientX); });
+  window.addEventListener('touchmove', e => { if (dragging) setPos(e.touches[0].clientX); }, { passive: true });
+  window.addEventListener('mouseup', () => dragging = false);
+  window.addEventListener('touchend', () => dragging = false);
+})();
+
+/* ══════════════════════════════════════════
+   THREE.JS – DRONE SCENE
+══════════════════════════════════════════ */
+(function() {
+  const canvas = document.getElementById('drone-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, canvas.parentElement.offsetWidth / canvas.parentElement.offsetHeight, 0.1, 100);
+  camera.position.set(0, 2, 6);
+
+  function resize() {
+    const w = canvas.parentElement.offsetWidth;
+    const h = canvas.parentElement.offsetHeight;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+  const dir = new THREE.DirectionalLight(0xc8a84b, 1.2);
+  dir.position.set(5, 8, 5);
+  scene.add(dir);
+  const fill = new THREE.DirectionalLight(0x4a7c3f, 0.6);
+  fill.position.set(-5, 2, -3);
+  scene.add(fill);
+
+  // Drone body
+  const droneGroup = new THREE.Group();
+  const bodyGeo = new THREE.BoxGeometry(0.8, 0.18, 0.8);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8, roughness: 0.3 });
+  droneGroup.add(new THREE.Mesh(bodyGeo, bodyMat));
+
+  // Arms
+  const armMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.6, roughness: 0.4 });
+  [[-1,0,-1],[1,0,-1],[1,0,1],[-1,0,1]].forEach(([x,,z]) => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.7), armMat);
+    arm.position.set(x * 0.5, 0, z * 0.5);
+    arm.rotation.y = Math.atan2(x, z);
+    droneGroup.add(arm);
+  });
+
+  // Motors & propellers
+  const motorMat = new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.9, roughness: 0.2 });
+  const propMat = new THREE.MeshStandardMaterial({ color: 0x111111, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+  const propellers = [];
+  [[-0.9,0.08,-0.9],[0.9,0.08,-0.9],[0.9,0.08,0.9],[-0.9,0.08,0.9]].forEach(([x,y,z]) => {
+    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.1, 12), motorMat);
+    motor.position.set(x, y, z);
+    droneGroup.add(motor);
+    const prop = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.02, 0.08), propMat);
+    prop.position.set(x, y + 0.08, z);
+    droneGroup.add(prop);
+    propellers.push(prop);
+    const prop2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 0.7), propMat);
+    prop2.position.set(x, y + 0.08, z);
+    droneGroup.add(prop2);
+    propellers.push(prop2);
+  });
+
+  // Camera gimbal
+  const gimbal = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xd4831a, metalness: 0.7, roughness: 0.3 }));
+  gimbal.position.set(0, -0.15, 0);
+  droneGroup.add(gimbal);
+
+  // Landing legs
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.5, roughness: 0.6 });
+  [[-0.35,-0.18,-0.35],[0.35,-0.18,-0.35],[0.35,-0.18,0.35],[-0.35,-0.18,0.35]].forEach(([x,y,z]) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.22, 6), legMat);
+    leg.position.set(x, y, z);
+    droneGroup.add(leg);
+  });
+
+  droneGroup.position.set(2, 0, 0);
+  scene.add(droneGroup);
+
+  // Field grid below
+  const gridGeo = new THREE.PlaneGeometry(20, 20, 20, 20);
+  const gridMat = new THREE.MeshStandardMaterial({ color: 0x1a3d10, wireframe: true, opacity: 0.25, transparent: true });
+  const grid = new THREE.Mesh(gridGeo, gridMat);
+  grid.rotation.x = -Math.PI / 2;
+  grid.position.y = -2.5;
+  scene.add(grid);
+
+  // Scan beam
+  const beamGeo = new THREE.ConeGeometry(1.2, 3, 16, 1, true);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xd4831a, transparent: true, opacity: 0.07, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(beamGeo, beamMat);
+  beam.position.set(2, -1.5, 0);
+  scene.add(beam);
+
+  // Floating data points
+  const dataPoints = [];
+  for (let i = 0; i < 20; i++) {
+    const dp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.04, 6, 6),
+      new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0x6aab1f : 0xc8a84b })
+    );
+    dp.position.set((Math.random() - 0.5) * 8, -2 + Math.random() * 0.5, (Math.random() - 0.5) * 8);
+    dp.userData.baseY = dp.position.y;
+    dp.userData.phase = Math.random() * Math.PI * 2;
+    scene.add(dp);
+    dataPoints.push(dp);
+  }
+
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    t += 0.016;
+    // Propeller spin
+    propellers.forEach(p => p.rotation.y += 0.45);
+    // Drone hover + gentle rotation
+    droneGroup.position.y = Math.sin(t * 1.2) * 0.15;
+    droneGroup.rotation.y += 0.006;
+    droneGroup.rotation.z = Math.sin(t * 0.8) * 0.04;
+    // Beam pulse
+    beamMat.opacity = 0.05 + Math.sin(t * 2) * 0.03;
+    beam.position.y = droneGroup.position.y - 1.5;
+    // Data points float
+    dataPoints.forEach(dp => {
+      dp.position.y = dp.userData.baseY + Math.sin(t + dp.userData.phase) * 0.08;
+    });
+    // Gentle grid drift
+    grid.material.opacity = 0.15 + Math.sin(t * 0.5) * 0.08;
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+/* ══════════════════════════════════════════
+   THREE.JS – TRACTOR / FIELD SCENE
+══════════════════════════════════════════ */
+(function() {
+  const canvas = document.getElementById('field-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, canvas.parentElement.offsetWidth / canvas.parentElement.offsetHeight, 0.1, 100);
+  camera.position.set(0, 3, 9);
+  camera.lookAt(0, 0, 0);
+
+  function resize() {
+    const w = canvas.parentElement.offsetWidth, h = canvas.parentElement.offsetHeight;
+    renderer.setSize(w, h); camera.aspect = w/h; camera.updateProjectionMatrix();
+  }
+  resize(); window.addEventListener('resize', resize);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+  const sun = new THREE.DirectionalLight(0xffeebb, 1.4);
+  sun.position.set(8, 10, 5);
+  scene.add(sun);
+  const rimLight = new THREE.DirectionalLight(0x6aab1f, 0.5);
+  rimLight.position.set(-6, 2, -4);
+  scene.add(rimLight);
+
+  // Field rows
+  const fieldMat = new THREE.MeshStandardMaterial({ color: 0x1a3a0a });
+  const rowMat = new THREE.MeshStandardMaterial({ color: 0x2d5c14 });
+  const field = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), fieldMat);
+  field.rotation.x = -Math.PI / 2;
+  field.position.y = -1.2;
+  scene.add(field);
+  for (let i = -4; i <= 4; i++) {
+    const row = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.12, 14), rowMat);
+    row.position.set(i * 1.1, -1.1, 0);
+    scene.add(row);
+  }
+
+  // Tractor body (stylised)
+  const tractorGroup = new THREE.Group();
+  const chassisMat = new THREE.MeshStandardMaterial({ color: 0x8db600, metalness: 0.5, roughness: 0.5 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.7, roughness: 0.3 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x88ccff, transparent: true, opacity: 0.5, metalness: 0.3 });
+
+  // Body
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 0.9), chassisMat);
+  body.position.y = 0.35;
+  tractorGroup.add(body);
+
+  // Cab
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.75, 0.85), chassisMat);
+  cab.position.set(0.2, 1.1, 0);
+  tractorGroup.add(cab);
+
+  // Windows
+  const win = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.5, 0.82), glassMat);
+  win.position.set(0.2, 1.22, 0);
+  tractorGroup.add(win);
+
+  // Rear wheels
+  const rearWheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.35, 16);
+  [-0.63, 0.63].forEach(z => {
+    const w = new THREE.Mesh(rearWheelGeo, darkMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(-0.55, -0.15, z);
+    tractorGroup.add(w);
+  });
+  // Front wheels
+  const frontWheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.25, 16);
+  [-0.58, 0.58].forEach(z => {
+    const w = new THREE.Mesh(frontWheelGeo, darkMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(0.62, -0.32, z);
+    tractorGroup.add(w);
+  });
+
+  // Exhaust pipe
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), darkMat);
+  exhaust.position.set(-0.55, 1.55, 0.2);
+  tractorGroup.add(exhaust);
+
+  tractorGroup.position.set(-4, -0.65, 0);
+  tractorGroup.rotation.y = 0.15;
+  scene.add(tractorGroup);
+
+  // GPS antenna dot
+  const ant = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xc8a84b }));
+  ant.position.set(-0.3, 1.65, 0);
+  tractorGroup.add(ant);
+
+  // Signal rings
+  const rings = [];
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.2 + i * 0.18, 0.015, 6, 24),
+      new THREE.MeshBasicMaterial({ color: 0xc8a84b, transparent: true, opacity: 0 })
+    );
+    ring.position.set(-0.3, 1.65, 0);
+    ring.rotation.x = Math.PI / 2;
+    ring.userData.delay = i * 0.5;
+    tractorGroup.add(ring);
+    rings.push(ring);
+  }
+
+  // Telemetry lines
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xc8a84b, transparent: true, opacity: 0.4 });
+  for (let i = -3; i <= 3; i += 1.5) {
+    const pts = [new THREE.Vector3(-4 + i, 1.8, 0), new THREE.Vector3(-4 + i, 3.5, 0)];
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    scene.add(new THREE.Line(lineGeo, lineMat));
+  }
+
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    t += 0.016;
+    // Tractor moves across field
+    tractorGroup.position.x = -4 + ((t * 0.5) % 10);
+    // Wheel rotation
+    tractorGroup.children.forEach(c => {
+      if (c.geometry && c.geometry.parameters && c.geometry.parameters.radiusTop) {
+        c.rotation.x += 0.04;
+      }
+    });
+    // Signal rings pulse
+    rings.forEach(r => {
+      const phase = (t - r.userData.delay) % 1.5;
+      const scale = 1 + phase * 2;
+      r.scale.set(scale, scale, scale);
+      r.material.opacity = Math.max(0, 0.5 - phase * 0.4);
+    });
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+/* ══════════════════════════════════════════
+   THREE.JS – GLOBE SCENE
+══════════════════════════════════════════ */
+(function() {
+  const canvas = document.getElementById('globe-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, canvas.parentElement.offsetWidth / canvas.parentElement.offsetHeight, 0.1, 100);
+  camera.position.set(0, 0, 5);
+
+  function resize() {
+    const w = canvas.parentElement.offsetWidth, h = canvas.parentElement.offsetHeight;
+    renderer.setSize(w, h); camera.aspect = w/h; camera.updateProjectionMatrix();
+  }
+  resize(); window.addEventListener('resize', resize);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.2));
+  const sun = new THREE.DirectionalLight(0xffeebb, 1.5);
+  sun.position.set(6, 4, 6);
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x4a7c3f, 0.8);
+  rim.position.set(-5, -2, -3);
+  scene.add(rim);
+
+  // Globe wireframe
+  const globeGeo = new THREE.SphereGeometry(1.8, 32, 32);
+  const globeWire = new THREE.Mesh(globeGeo,
+    new THREE.MeshStandardMaterial({ color: 0x1a3d10, metalness: 0.2, roughness: 0.8, transparent: true, opacity: 0.6 }));
+  scene.add(globeWire);
+
+  const wireframe = new THREE.Mesh(globeGeo,
+    new THREE.MeshBasicMaterial({ color: 0x4a7c3f, wireframe: true, transparent: true, opacity: 0.15 }));
+  scene.add(wireframe);
+
+  // Glowing atmosphere
+  const atmoGeo = new THREE.SphereGeometry(1.92, 32, 32);
+  const atmoMat = new THREE.MeshBasicMaterial({ color: 0x4a7c3f, transparent: true, opacity: 0.08, side: THREE.BackSide });
+  scene.add(new THREE.Mesh(atmoGeo, atmoMat));
+
+  // Location dots (Europe / Germany focus)
+  const locations = [
+    [51.5, 10.0],  // Germany
+    [48.8, 2.3],   // France
+    [51.5, -0.1],  // UK
+    [41.9, 12.5],  // Italy
+    [40.4, -3.7],  // Spain
+    [59.9, 10.7],  // Norway
+    [55.7, 37.6],  // Russia
+    [35.7, 139.7], // Japan
+    [-33.9, 151.2],// Australia
+    [40.7, -74.0], // USA
+    [19.4, -99.1], // Mexico
+    [-23.5, -46.6],// Brazil
+    [28.6, 77.2],  // India
+    [30.0, 31.2],  // Egypt
+  ];
+
+  const dotMat = new THREE.MeshBasicMaterial({ color: 0xc8a84b });
+  const dotGeo = new THREE.SphereGeometry(0.04, 8, 8);
+  const dotMeshes = [];
+
+  locations.forEach(([lat, lon]) => {
+    const phi = (90 - lat) * (Math.PI / 180);
+    const theta = (lon + 180) * (Math.PI / 180);
+    const dot = new THREE.Mesh(dotGeo, dotMat.clone());
+    dot.position.set(
+      -1.82 * Math.sin(phi) * Math.cos(theta),
+       1.82 * Math.cos(phi),
+       1.82 * Math.sin(phi) * Math.sin(theta)
+    );
+    dot.userData.phase = Math.random() * Math.PI * 2;
+    scene.add(dot);
+    dotMeshes.push(dot);
+  });
+
+  // Orbiting ring
+  const ringGeo = new THREE.TorusGeometry(2.4, 0.015, 8, 64);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xc8a84b, transparent: true, opacity: 0.3 });
+  const orbitRing = new THREE.Mesh(ringGeo, ringMat);
+  orbitRing.rotation.x = Math.PI / 3;
+  scene.add(orbitRing);
+
+  // Satellite on ring
+  const sat = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 0.06, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0xc8a84b, metalness: 0.9, roughness: 0.1 })
+  );
+  scene.add(sat);
+
+  // Star field
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(600 * 3);
+  for (let i = 0; i < 600 * 3; i++) starPos[i] = (Math.random() - 0.5) * 60;
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.06, transparent: true, opacity: 0.6 })));
+
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    t += 0.012;
+    globeWire.rotation.y += 0.003;
+    wireframe.rotation.y += 0.003;
+    // Satellite orbit
+    sat.position.set(
+      2.4 * Math.cos(t * 0.6) * Math.cos(Math.PI / 3),
+      2.4 * Math.sin(Math.PI / 3) * Math.sin(t * 0.6) * 0.7,
+      2.4 * Math.sin(t * 0.6)
+    );
+    sat.rotation.y = t;
+    orbitRing.rotation.z += 0.001;
+    // Dot pulse
+    dotMeshes.forEach(d => {
+      const s = 1 + Math.sin(t * 2 + d.userData.phase) * 0.5;
+      d.scale.set(s, s, s);
+    });
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>
